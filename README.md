@@ -158,6 +158,7 @@ A single probe engine can have blind spots, so QuantWarden ships a second, **del
 - **Lane 1 (main probe)**: raw TLS 1.3 ClientHello offering `X25519MLKEM768`; verdict from HelloRetryRequest / ServerHello classification.
 - **Lane 2 (independent)**: a separately written implementation — PQ-first ClientHello, its own handshake-message walker, and explicit 0x11EC selection detection.
 - **Reconciliation**: both lanes run against the apex and up to three leaves. The compare endpoint reports `full`, `partial`, `mixed`, or `independent-lane-flagged` agreement per host, with the evidence each lane observed. Disagreements are surfaced, never silently averaged away.
+- **Third-party benchmark lane**: each host is also scored by [`pqcprobe`](https://github.com/opratr/pqcprobe) (open-source, pyOpenSSL/OpenSSL stack, `pip install pqcprobe`). Its negotiated key-exchange group is reconciled against QuantWarden's verdict per row, so the website can show a genuine three-engine benchmark: QuantWarden vs independent lane vs an external open-source tool. If pqcprobe is not installed, that lane degrades to `n/a` and the rest is unaffected.
 
 The dashboard exposes this via the **Independent Verify** button and `GET /api/compare?domain=…`.
 

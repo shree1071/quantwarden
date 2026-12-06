@@ -1,5 +1,6 @@
 import { probeDomain } from "./probe-engine.js";
 import { independentPqcCheck } from "./lib/qprobe/independent.js";
+import { benchmarkPqcProbe, reconcileBenchmark } from "./lib/qprobe/external-benchmark.js";
 
 /**
  * Comparison engine: run the main probe AND an independent verification lane
@@ -86,12 +87,22 @@ export async function compareAgainstIndependentEngine(targetInput, options = {})
 
     const rows = [];
     let agree = 0, disagree = 0, unc = 0, laneMoreStrict = 0;
+    const benchmarks = [];
     for (const item of hostsToCheck) {
         const lane = await independentPqcCheck(item.host, port);
         const rec = reconcile(item.primaryPqc, lane);
+        // Third-party benchmark lane: open-source pqcprobe (pyOpenSSL/OpenSSL).
+        let benchRec = null;
+        try {
+            const bench = await benchmarkPqcProbe(item.host, port);
+            benchRec = reconcileBenchmark(item.primaryPqc ? "pqc-hybrid" : "classical", bench);
+            benchmarks.push({ ...bench, reconciliation: { result: benchRec.result, note: benchRec.note } });
+        } catch { /* benchmark lane is best-effort */ }
         rows.push({ host: item.host, role: item.role,
                     quantwarden: item.primaryPqc ? "pqc-hybrid" : "classical",
-                    independent: lane.verdict, ...rec });
+                    independent: lane.verdict,
+                    pqcprobe: benchRec ? { kex: benchRec.external?.pqcprobeKex ?? null, verdict: benchRec.external?.pqcprobeVerdict ?? null, result: benchRec.result } : null,
+                    ...rec });
         if (rec.result === "agree") agree++;
         else if (rec.result === "DISAGREE") disagree++;
         else if (rec.result === "uncorroborated") unc++;
@@ -116,7 +127,9 @@ export async function compareAgainstIndependentEngine(targetInput, options = {})
         engines: [
             { name: "QuantWarden main probe (qProbe)", method: "raw TLS 1.3 ClientHello with X25519MLKEM768 key_share; HRR/ServerHello classification" },
             { name: "Independent verification lane", method: "PQ-first ClientHello, separate message walker, explicit 0x11EC selection detection" },
+            { name: "pqcprobe (opratr/pqcprobe)", method: "third-party open-source scanner (pyOpenSSL/OpenSSL); negotiated group via python -m pqcprobe --json --no-verify" },
         ],
+        benchmarks,
         externalTools: EXTERNAL_TOOLS,
     };
 }

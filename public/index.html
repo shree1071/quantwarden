@@ -3947,7 +3947,8 @@ server {
                 let html = `<div style="color:${color}; font-weight:700; margin-bottom:4px;">CROSS-ENGINE AGREEMENT: ${String(d.agreement).toUpperCase()} (${d.summary.agree}/${d.summary.hosts} corroborated)</div>`;
                 for (const row of d.rows) {
                     const rc = row.result === 'agree' ? 'var(--emerald)' : (row.result === 'DISAGREE' ? 'var(--red)' : 'var(--amber)');
-                    html += `<div style="color:var(--text-ash);"><span style="color:${rc};">●</span> ${row.host} <span style="color:var(--text-smoke);">qProbe: ${row.quantwarden} · independent: ${row.independent} → ${row.result.replace(/-/g, ' ')}</span></div>`;
+                    const bench = row.pqcprobe ? ` · pqcprobe: ${row.pqcprobe.verdict}${row.pqcprobe.kex ? ' (' + row.pqcprobe.kex + ')' : ''} [${row.pqcprobe.result.replace(/-/g, ' ')}]` : ' · pqcprobe: n/a';
+                    html += `<div style="color:var(--text-ash);"><span style="color:${rc};">●</span> ${row.host} <span style="color:var(--text-smoke);">qProbe: ${row.quantwarden} · independent: ${row.independent}${bench} → ${row.result.replace(/-/g, ' ')}</span></div>`;
                 }
                 html += `<div style="color:var(--text-smoke); margin-top:4px;">${d.note}</div>`;
                 box.innerHTML = html;
@@ -3973,12 +3974,15 @@ server {
             };
             const lines = d.rows.map(row => {
                 const [cls, label, why] = judge(row.quantwarden, row.independent);
-                return `<div class="jp-row"><span class="jp-verdict ${cls}">${label}</span><span><strong style="color:#fff;">${row.host}</strong> <span class="jp-code">${row.quantwarden}</span> vs <span class="jp-code">${row.independent}</span><br>${why}</span></div>`;
+                const bench = row.pqcprobe
+                    ? ` <span class="jp-code">pqcprobe: ${row.pqcprobe.verdict}${row.pqcprobe.kex ? ' (' + row.pqcprobe.kex + ')' : ''}</span>`
+                    : ' <span class="jp-code">pqcprobe: n/a</span>';
+                return `<div class="jp-row"><span class="jp-verdict ${cls}">${label}</span><span><strong style="color:#fff;">${row.host}</strong> <span class="jp-code">${row.quantwarden}</span> vs <span class="jp-code">${row.independent}</span>${bench}<br>${why}</span></div>`;
             });
             panel.innerHTML =
                 `<div class="jp-head">HOW TO JUDGE THIS VERDICT</div>` +
                 lines.join('') +
-                `<div class="jp-note">Independently confirm any row yourself: <span class="jp-code">openssl s_client -connect ${d.rows[0] ? d.rows[0].host : 'host'}:443 -groups X25519MLKEM768 -tls1_3</span> — if the server picks that group, PQC is real; if it errors or falls back to X25519, it is not. Cross-check the TLS layer at ssllabs.com.</div>`;
+                `<div class="jp-note">Three engines now vote per host: QuantWarden main probe, the independent lane, and pqcprobe (open-source, github.com/opratr/pqcprobe). Agreeing rows are safe to trust. To confirm any row yourself: <span class="jp-code">openssl s_client -connect ${d.rows[0] ? d.rows[0].host : 'host'}:443 -groups X25519MLKEM768 -tls1_3</span> — if the server picks that group, PQC is real; if it errors or falls back to X25519, it is not. Cross-check the TLS layer at ssllabs.com.</div>`;
             panel.style.display = 'block';
         }
 
