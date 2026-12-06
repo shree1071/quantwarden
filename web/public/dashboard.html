@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuantWarden — Sentinel Control Room</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #040506;
+            --surface: #07080a;
+            --surface-recessed: #111214;
+            --surface-badge: #1b1c1e;
+            --border: #27282b;
+            --border-subtle: #1c1d20;
+            --border-active: #3a3b3e;
+            --text-white: #ffffff;
+            --text-ash: #9c9c9d;
+            --text-smoke: #6a6b6c;
+            --emerald: #10b981;
+            --emerald-bg: rgba(16, 185, 129, 0.12);
+            --emerald-border: rgba(16, 185, 129, 0.35);
+            --amber: #f59e0b;
+            --amber-bg: rgba(245, 158, 11, 0.12);
+            --amber-border: rgba(245, 158, 11, 0.35);
+            --red: #ef4444;
+            --red-bg: rgba(239, 68, 68, 0.16);
+            --red-border: rgba(239, 68, 68, 0.4);
+            --electric-blue: #0099ff;
+            --shadow-key: rgba(255, 255, 255, 0.05) 0px 1px 0px 0px inset, rgba(255, 255, 255, 0.08) 0px 0px 0px 1px, rgba(0, 0, 0, 0.4) 0px 8px 24px 0px;
+            --shadow-window: rgba(0, 0, 0, 0.8) 0px 24px 64px -12px, rgba(255, 255, 255, 0.08) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.4) 0px 4px 16px 0px;
+            --radius-card: 16px;
+            --radius-pill: 9999px;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --sidebar-w: 240px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--bg); color: var(--text-white); font-family: var(--font-sans);
+            min-height: 100vh; display: flex; -webkit-font-smoothing: antialiased;
+        }
+
+        /* ================= Sidebar (minimisable) ================= */
+        #sidebar {
+            width: var(--sidebar-w); min-width: var(--sidebar-w); height: 100vh;
+            position: sticky; top: 0; background: var(--surface);
+            border-right: 1px solid var(--border-subtle);
+            display: flex; flex-direction: column;
+            transition: margin-left .25s ease;
+        }
+        body.sb-min #sidebar { margin-left: calc(-1 * var(--sidebar-w)); }
+        #sb-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 12px; }
+        #sb-head .brand { font-weight: 800; font-size: 13px; letter-spacing: .4px; }
+        #sb-head .brand span { color: var(--emerald); }
+        .icon-btn {
+            background: var(--surface-badge); border: 1px solid var(--border); color: var(--text-ash);
+            border-radius: 8px; width: 28px; height: 28px; cursor: pointer;
+            font-family: var(--font-mono); font-size: 13px; line-height: 1;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .icon-btn:hover { border-color: var(--border-active); color: var(--text-white); }
+        #sb-expand { display: none; position: fixed; top: 14px; left: 14px; z-index: 50;
+            background: var(--surface-recessed); border: 1px solid var(--border); color: var(--text-white);
+            border-radius: 8px; width: 32px; height: 32px; cursor: pointer; }
+        body.sb-min #sb-expand { display: inline-flex; align-items: center; justify-content: center; }
+        .sb-section { padding: 14px 16px 6px; font-size: 10px; letter-spacing: 1.2px; color: var(--text-smoke); text-transform: uppercase; font-weight: 600; }
+        .sb-nav { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; }
+        .sb-nav button, .sb-nav a {
+            display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px;
+            color: var(--text-ash); text-decoration: none; font-size: 13px; font-weight: 500;
+            cursor: pointer; background: none; border: none; text-align: left; font-family: var(--font-sans);
+        }
+        .sb-nav button:hover, .sb-nav a:hover { background: var(--surface-recessed); color: var(--text-white); }
+        .sb-nav button.active { background: var(--emerald-bg); color: var(--emerald); border: 1px solid var(--emerald-border); padding: 8px 9px; }
+        #sb-status-wrap { padding: 0 16px; }
+        #sb-status { font-size: 12px; color: var(--text-smoke); font-family: var(--font-mono); line-height: 1.7; }
+        #sb-foot { margin-top: auto; padding: 14px 16px; border-top: 1px solid var(--border-subtle);
+            font-size: 11px; color: var(--text-smoke); font-family: var(--font-mono); }
+
+        /* ================= Main / views ================= */
+        main { flex: 1; padding: 30px 34px 60px; max-width: 1160px; min-width: 0; }
+        .view { display: none; }
+        .view.active { display: block; animation: fadein .18s ease; }
+        @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+        h1 { font-size: 20px; font-weight: 700; letter-spacing: -.2px; }
+        .sub { color: var(--text-smoke); font-size: 13px; margin-top: 5px; line-height: 1.5; }
+
+        /* ================= Panels (card design) ================= */
+        .panel {
+            background: var(--surface); border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-card); padding: 20px; margin-top: 18px;
+            box-shadow: var(--shadow-key);
+        }
+        .panel h2 { font-size: 13px; font-weight: 700; letter-spacing: .3px; display: flex; align-items: center; gap: 8px; }
+        .panel h2 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); flex: none; }
+        .panel .desc { font-size: 12px; color: var(--text-smoke); margin-top: 6px; line-height: 1.6; }
+
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 22px; }
+        .card { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-card);
+            padding: 16px; box-shadow: var(--shadow-key); }
+        .card .label { font-size: 10px; color: var(--text-smoke); text-transform: uppercase; letter-spacing: 1.1px; font-weight: 600; }
+        .card .value { font-size: 22px; font-weight: 700; margin-top: 8px; font-family: var(--font-mono); }
+        .card .value.ok { color: var(--emerald); }
+        .card .value.warn { color: var(--amber); }
+        .card .value.bad { color: var(--red); }
+        .card .hint { font-size: 11px; color: var(--text-smoke); margin-top: 6px; }
+
+        /* ================= Controls ================= */
+        .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+        input[type=text], textarea, select {
+            background: var(--surface-recessed); border: 1px solid var(--border); color: var(--text-white);
+            border-radius: 8px; padding: 9px 11px; font-family: var(--font-mono); font-size: 12px; outline: none;
+        }
+        input[type=text]:focus, textarea:focus, select:focus { border-color: var(--border-active); }
+        input[type=text] { width: 300px; }
+        .btn {
+            background: var(--emerald-bg); border: 1px solid var(--emerald-border); color: var(--emerald);
+            border-radius: var(--radius-pill); padding: 9px 18px; font-size: 12px; font-weight: 600;
+            cursor: pointer; font-family: var(--font-sans); transition: filter .12s ease;
+        }
+        .btn:hover { filter: brightness(1.25); }
+        .btn.ghost { background: var(--surface-badge); border-color: var(--border); color: var(--text-ash); }
+        .btn.ghost:hover { color: var(--text-white); }
+        label.chk { font-size: 12px; color: var(--text-ash); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+        .mono { font-family: var(--font-mono); font-size: 12px; }
+        .msg-note { font-family: var(--font-mono); font-size: 12px; color: var(--text-smoke); }
+
+        /* ================= Pills & tables ================= */
+        .pill { display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill);
+            font-size: 10px; font-weight: 700; letter-spacing: .3px; }
+        .pill.ok { background: var(--emerald-bg); color: var(--emerald); border: 1px solid var(--emerald-border); }
+        .pill.warn { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+        .pill.bad { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+        .pill.gray { background: var(--surface-badge); color: var(--text-smoke); border: 1px solid var(--border); }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+        th { text-align: left; color: var(--text-smoke); font-weight: 600; padding: 7px 9px;
+            border-bottom: 1px solid var(--border); text-transform: uppercase; font-size: 10px; letter-spacing: .8px; }
+        td { padding: 8px 9px; border-bottom: 1px solid var(--border-subtle); font-family: var(--font-mono); }
+        tr:last-child td { border-bottom: none; }
+
+        /* ================= Chat ================= */
+        #chat-log { height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+            padding: 14px; background: var(--surface-recessed); border: 1px solid var(--border-subtle);
+            border-radius: 12px; margin-top: 14px; }
+        .msg { max-width: 78%; padding: 10px 13px; border-radius: 14px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
+        .msg.user { align-self: flex-end; background: var(--emerald-bg); border: 1px solid var(--emerald-border); }
+        .msg.ai { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); color: var(--text-ash); }
+        .msg.sys { align-self: center; font-size: 11px; color: var(--text-smoke); background: none; font-family: var(--font-mono); }
+        #chat-row { display: flex; gap: 8px; margin-top: 12px; }
+        #chat-input { flex: 1; }
+
+        /* ================= Status strip ================= */
+        .status-strip { display: flex; gap: 10px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+    <button id="sb-expand" class="icon-btn" title="Show sidebar">☰</button>
+
+    <aside id="sidebar">
+        <div id="sb-head">
+            <div class="brand">QUANT<span>WARDEN</span> · SENTINEL</div>
+            <button id="sb-min-btn" class="icon-btn" title="Minimise sidebar">«</button>
+        </div>
+        <div class="sb-section">Control Room</div>
+        <nav class="sb-nav">
+            <button data-view="overview" class="active">◈&nbsp; Overview</button>
+            <button data-view="schedule">◷&nbsp; Scheduler</button>
+            <button data-view="history">≡&nbsp; Scan History</button>
+            <button data-view="chat">✦&nbsp; AI Chat</button>
+            <button data-view="connectors">⇌&nbsp; Connectors</button>
+        </nav>
+        <div class="sb-section">Status</div>
+        <div id="sb-status-wrap"><div id="sb-status">loading…</div></div>
+        <div class="sb-section">Tools</div>
+        <nav class="sb-nav">
+            <a href="/">↗&nbsp; Live Scanner</a>
+        </nav>
+        <div id="sb-foot">v0.2 · feat/sentinel-dashboard</div>
+    </aside>
+
+    <main>
+        <!-- ============ OVERVIEW ============ -->
+        <section class="view active" id="view-overview">
+            <h1>Sentinel Control Room</h1>
+            <div class="sub">Scheduled PQC perimeter scans with cross-engine verification and Composio report delivery.</div>
+            <div class="status-strip" id="ov-strip"></div>
+            <div class="cards">
+                <div class="card"><div class="label">Watched Domains</div><div class="value" id="ov-domains">—</div><div class="hint" id="ov-domains-hint"></div></div>
+                <div class="card"><div class="label">Scan Interval</div><div class="value" id="ov-interval">—</div><div class="hint">cron cadence</div></div>
+                <div class="card"><div class="label">Scheduler</div><div class="value" id="ov-cron">—</div><div class="hint">in-process timer</div></div>
+                <div class="card"><div class="label">Report Delivery</div><div class="value" id="ov-delivery">—</div><div class="hint">Composio v3.1</div></div>
+            </div>
+            <div class="panel">
+                <h2><span class="dot"></span>Latest scan</h2>
+                <div id="ov-latest" class="mono" style="color:var(--text-smoke); margin-top:10px;">No scans yet — run one from the Scheduler tab.</div>
+            </div>
+        </section>
+
+        <!-- ============ SCHEDULER ============ -->
+        <section class="view" id="view-schedule">
+            <h1>Scheduler</h1>
+            <div class="sub">Set the watch list and cadence. Scans run in-process; reports go out through Composio when a key is configured.</div>
+            <div class="panel">
+                <h2><span class="dot"></span>Watch list</h2>
+                <div class="row">
+                    <input type="text" id="cfg-domains" placeholder="github.com, cloudflare.com, nist.gov">
+                    <button class="btn" onclick="saveDomains()">Save domains</button>
+                </div>
+            </div>
+            <div class="panel">
+                <h2><span class="dot"></span>Cadence &amp; delivery</h2>
+                <div class="row">
+                    <select id="cfg-interval">
+                        <option value="12">Every 12 hours</option>
+                        <option value="24">Every 24 hours</option>
+                        <option value="168">Every week</option>
+                    </select>
+                    <label class="chk"><input type="checkbox" id="cfg-compose"> send report via Composio</label>
+                    <button class="btn" onclick="saveSchedule()">Save schedule</button>
+                </div>
+                <div class="row">
+                    <button class="btn" onclick="runNow()">▶ Run scan now</button>
+                    <button class="btn ghost" onclick="armCron()">Arm scheduler</button>
+                    <span id="sched-msg" class="msg-note"></span>
+                </div>
+                <div class="desc">Changing the interval takes effect the next time the scheduler is armed (or after a server restart).</div>
+            </div>
+        </section>
+
+        <!-- ============ HISTORY ============ -->
+        <section class="view" id="view-history">
+            <h1>Scan History</h1>
+            <div class="sub">Every scheduled run is appended to <span class="mono">data/sentinel-log.jsonl</span> — scores, cross-engine agreement, and leaf postures.</div>
+            <div class="panel">
+                <div class="row" style="margin-top:0;"><button class="btn ghost" onclick="loadHistory()">Refresh</button></div>
+                <div id="history-body" style="margin-top:10px;"><div class="mono" style="color:var(--text-smoke);">—</div></div>
+            </div>
+        </section>
+
+        <!-- ============ CHAT ============ -->
+        <section class="view" id="view-chat">
+            <h1>AI Chat</h1>
+            <div class="sub">Grounded in live probe data: any domain you mention is freshly probed before Gemini answers.</div>
+            <div class="panel">
+                <div id="chat-log">
+                    <div class="msg sys">connector: server-side Gemini · answers grounded in live TLS/PQC probes, never memory</div>
+                </div>
+                <div id="chat-row">
+                    <input type="text" id="chat-input" placeholder="e.g. compare github.com and cloudflare.com" onkeydown="if(event.key==='Enter')sendChat()">
+                    <button class="btn" onclick="sendChat()">Send</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ CONNECTORS ============ -->
+        <section class="view" id="view-connectors">
+            <h1>Connectors</h1>
+            <div class="sub">External channels for scheduled reports and AI analysis.</div>
+            <div class="panel">
+                <h2><span class="dot" id="conn-composio-dot" style="background:var(--amber);"></span>Composio — report delivery</h2>
+                <div class="desc" id="conn-composio">checking…</div>
+                <div class="desc">Setup: set <span class="mono">COMPOSIO_API_KEY</span> on the server, then connect the Gmail toolkit in your Composio account. Reports send via Composio v3.1 sessions (<span class="mono">tool_router/session</span> → <span class="mono">GMAIL_GMAIL_SEND_EMAIL</span>).</div>
+            </div>
+            <div class="panel">
+                <h2><span class="dot" id="conn-gemini-dot"></span>Gemini — AI chat &amp; analysis</h2>
+                <div class="desc" id="conn-gemini">checking…</div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const $ = (id) => document.getElementById(id);
+
+        // ---- Sidebar minimise / restore ----
+        $('sb-min-btn').onclick = () => document.body.classList.add('sb-min');
+        $('sb-expand').onclick = () => document.body.classList.remove('sb-min');
+
+        // ---- View switching ----
+        document.querySelectorAll('.sb-nav button[data-view]').forEach(a => {
+            a.onclick = () => {
+                document.querySelectorAll('.sb-nav button[data-view]').forEach(x => x.classList.remove('active'));
+                a.classList.add('active');
+                document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+                $('view-' + a.dataset.view).classList.add('active');
+                if (a.dataset.view === 'history') loadHistory();
+                if (a.dataset.view === 'connectors') loadConnectors();
+            };
+        });
+
+        async function api(path, opts) {
+            const r = await fetch(path, opts);
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok || j.ok === false) throw new Error(j.error || ('HTTP ' + r.status));
+            return j.data ?? j;
+        }
+        function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+        async function loadOverview() {
+            try {
+                const d = await api('/api/sentinel/config');
+                $('ov-domains').textContent = d.config.domains.length;
+                $('ov-domains-hint').textContent = d.config.domains.join(' · ');
+                $('ov-interval').textContent = d.config.intervalHours >= 24 ? (d.config.intervalHours / 24) + 'd' : d.config.intervalHours + 'h';
+                $('ov-cron').textContent = d.schedulerRunning ? 'RUNNING' : 'IDLE';
+                $('ov-cron').className = 'value ' + (d.schedulerRunning ? 'ok' : 'warn');
+                $('ov-delivery').textContent = d.composioKeySet ? 'Composio' : 'Local only';
+                $('ov-delivery').className = 'value ' + (d.composioKeySet ? 'ok' : 'warn');
+                $('ov-strip').innerHTML =
+                    (d.schedulerRunning ? '<span class="pill ok">● scheduler live</span>' : '<span class="pill warn">○ scheduler idle</span>') +
+                    (d.composioKeySet ? '<span class="pill ok">composio key set</span>' : '<span class="pill gray">no composio key</span>') +
+                    '<span class="pill gray">' + d.config.domains.length + ' domains</span>';
+                $('sb-status').innerHTML =
+                    d.config.domains.length + ' domains · every ' + d.config.intervalHours + 'h<br>' +
+                    (d.schedulerRunning ? '<span style="color:var(--emerald)">● scheduler live</span>' : '<span style="color:var(--amber)">○ scheduler idle</span>');
+                // Latest scan summary
+                const hist = await api('/api/sentinel/history?limit=1');
+                if (hist.length) {
+                    const rec = hist[0];
+                    $('ov-latest').innerHTML =
+                        '<div style="color:var(--text-white); margin-bottom:8px;">' + new Date(rec.finishedAt).toLocaleString() + '</div>' +
+                        '<table><tr><th>Domain</th><th>Score</th><th>Apex</th><th>Cross-engine</th></tr>' +
+                        rec.results.map(r => r.status === 'error'
+                            ? '<tr><td colspan="4" style="color:var(--red);">✕ ' + escapeHtml(r.domain) + ': ' + escapeHtml(r.error || 'failed') + '</td></tr>'
+                            : '<tr><td>' + escapeHtml(r.domain) + '</td>' +
+                              '<td>' + (r.score ?? '—') + '/100</td>' +
+                              '<td>' + (r.hybridSelected ? '<span class="pill ok">PQC</span>' : '<span class="pill bad">classical</span>') + '</td>' +
+                              '<td>' + (r.crossCheck ? '<span class="pill ' + (r.crossCheck.agreement === 'full' ? 'ok' : r.crossCheck.agreement === 'mixed' ? 'bad' : 'warn') + '">' + r.crossCheck.agreement + '</span>' : '<span class="pill gray">n/a</span>') + '</td></tr>').join('') +
+                        '</table>';
+                }
+                // Prefill schedule form
+                $('cfg-domains').value = d.config.domains.join(', ');
+                $('cfg-interval').value = String(d.config.intervalHours);
+                $('cfg-compose').checked = Boolean(d.config.composeReport);
+            } catch (err) {
+                $('sb-status').textContent = 'error: ' + err.message;
+            }
+        }
+
+        // ---- Scheduler actions ----
+        async function saveDomains() {
+            const domains = $('cfg-domains').value.split(',').map(s => s.trim()).filter(Boolean);
+            if (!domains.length) { $('sched-msg').textContent = 'at least one domain required'; return; }
+            try { await api('/api/sentinel/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domains }) }); flash('domains saved'); loadOverview(); }
+            catch (err) { flash('error: ' + err.message); }
+        }
+        async function saveSchedule() {
+            try {
+                await api('/api/sentinel/config', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ intervalHours: parseInt($('cfg-interval').value, 10), composeReport: $('cfg-compose').checked }) });
+                flash('saved — re-arm the scheduler to apply'); loadOverview();
+            } catch (err) { flash('error: ' + err.message); }
+        }
+        async function runNow() {
+            flash('scan started…');
+            try { await api('/api/sentinel/run', { method: 'POST' }); flash('started — check History in ~45s'); }
+            catch (err) { flash('error: ' + err.message); }
+        }
+        async function armCron() {
+            try { const d = await api('/api/sentinel/cron', { method: 'POST' }); flash('scheduler armed — every ' + d.intervalHours + 'h'); loadOverview(); }
+            catch (err) { flash('error: ' + err.message); }
+        }
+        function flash(msg) { $('sched-msg').textContent = msg; }
+
+        // ---- History ----
+        async function loadHistory() {
+            $('history-body').innerHTML = '<div class="mono" style="color:var(--text-smoke);">loading…</div>';
+            try {
+                const hist = await api('/api/sentinel/history?limit=20');
+                if (!hist.length) { $('history-body').innerHTML = '<div class="mono" style="color:var(--text-smoke);">No scans recorded yet.</div>'; return; }
+                $('history-body').innerHTML = hist.map(rec => {
+                    const rows = rec.results.map(r => r.status === 'error'
+                        ? '<tr><td colspan="5" style="color:var(--red);">✕ ' + escapeHtml(r.domain) + ': ' + escapeHtml(r.error || 'failed') + '</td></tr>'
+                        : '<tr>' +
+                          '<td>' + escapeHtml(r.domain) + '</td>' +
+                          '<td><span class="pill ' + (r.score >= 90 ? 'ok' : r.score >= 70 ? 'warn' : 'bad') + '">' + (r.score ?? '—') + '/100</span></td>' +
+                          '<td>' + (r.hybridSelected ? '<span class="pill ok">PQC</span>' : '<span class="pill bad">classical</span>') + '</td>' +
+                          '<td>' + (r.crossCheck ? '<span class="pill ' + (r.crossCheck.agreement === 'full' ? 'ok' : r.crossCheck.agreement === 'mixed' ? 'bad' : 'warn') + '">' + r.crossCheck.agreement + '</span>' : '<span class="pill gray">n/a</span>') + '</td>' +
+                          '<td style="color:var(--text-smoke);">' + r.leaves.filter(l => l.reachable).length + ' / ' + r.leaves.length + ' reachable</td>' +
+                          '</tr>').join('');
+                    return '<div style="margin-bottom:18px;"><div class="mono" style="color:var(--text-white); margin-bottom:2px;">' + new Date(rec.finishedAt).toLocaleString() + '</div>' +
+                        '<table><tr><th>Domain</th><th>Score</th><th>Apex</th><th>Cross-engine</th><th>Leaves</th></tr>' + rows + '</table></div>';
+                }).join('');
+            } catch (err) { $('history-body').innerHTML = '<div class="mono" style="color:var(--red);">' + escapeHtml(err.message) + '</div>'; }
+        }
+
+        // ---- Connectors ----
+        async function loadConnectors() {
+            try {
+                const d = await api('/api/sentinel/config');
+                $('conn-composio').innerHTML = d.composioKeySet
+                    ? '<span style="color:var(--emerald);">● key configured</span> — reports send once the Gmail toolkit is connected in Composio'
+                    : '<span style="color:var(--amber);">○ no COMPOSIO_API_KEY</span> — reports stay local';
+                $('conn-composio-dot').style.background = d.composioKeySet ? 'var(--emerald)' : 'var(--amber)';
+            } catch (err) { $('conn-composio').textContent = 'error: ' + err.message; }
+            try {
+                await api('/api/health');
+                $('conn-gemini').innerHTML = '<span style="color:var(--emerald);">● engine online</span> — chat routes through server-side Gemini';
+            } catch (err) { $('conn-gemini').textContent = 'error: ' + err.message; }
+        }
+
+        // ---- AI chat ----
+        async function sendChat() {
+            const input = $('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+            const log = $('chat-log');
+            log.insertAdjacentHTML('beforeend', '<div class="msg user">' + escapeHtml(text) + '</div>');
+            log.insertAdjacentHTML('beforeend', '<div class="msg sys" id="chat-pending">probing mentioned domains…</div>');
+            log.scrollTop = log.scrollHeight;
+            try {
+                const d = await api('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
+                $('chat-pending')?.remove();
+                log.insertAdjacentHTML('beforeend', '<div class="msg ai">' + escapeHtml(d.reply) + '</div>');
+            } catch (err) {
+                $('chat-pending')?.remove();
+                log.insertAdjacentHTML('beforeend', '<div class="msg sys" style="color:var(--red);">' + escapeHtml(err.message) + '</div>');
+            }
+            log.scrollTop = log.scrollHeight;
+        }
+
+        loadOverview();
+    </script>
+</body>
+</html>

@@ -45,6 +45,7 @@
   - [7. CI/CD GitHub Action Quality Gate](#7-cicd-github-action-quality-gate)
   - [8. VS Code Extension](#8-vs-code-extension)
 - [Repository Structure (Monorepo)](#repository-structure-monorepo)
+- [Sentinel Control Room (Scheduled Scans & AI Chat)](#sentinel-control-room-scheduled-scans--ai-chat)
 - [Quick Start](#quick-start)
 - [CLI Command Reference](#cli-command-reference)
 - [Web Dashboard Sentinel](#web-dashboard-sentinel)
@@ -242,6 +243,35 @@ quantwarden/
 ├── LICENSE                            # Apache-2.0 License
 ├── package.json                       # Monorepo workspaces configuration
 └── README.md                          # Platform documentation
+```
+
+---
+
+## Sentinel Control Room (Scheduled Scans & AI Chat)
+
+The Sentinel Control Room (`/dashboard.html`, branch `feat/sentinel-dashboard`) is a minimisable-sidebar console for continuous monitoring:
+
+- **Scheduler**: watch-list of domains with a fixed cadence (12h / 24h / weekly). Scans run in-process; every result appends to `data/sentinel-log.jsonl` with scores, cross-engine agreement, and leaf postures.
+- **Scan History**: score, apex verdict, cross-engine agreement, and reachable-leaf counts per recorded run.
+- **AI Chat** (`POST /api/chat`): grounded Q&A — any domain mentioned in the message is freshly probed before the model answers; without `GEMINI_API_KEY` it degrades to a deterministic summary of live probe data rather than failing.
+- **Connectors**: Composio v3.1 report delivery (Gmail toolkit) and Gemini status, with explicit setup state.
+
+### Scheduler API
+
+| Endpoint | Method | Purpose |
+| :--- | :--- | :--- |
+| `/api/sentinel/config` | GET / POST | Read or update watch list, interval, delivery toggle |
+| `/api/sentinel/run` | POST | Trigger an immediate scan (background) |
+| `/api/sentinel/cron` | POST | Arm the interval scheduler |
+| `/api/sentinel/history` | GET | Recent scan records |
+| `/api/chat` | POST | Grounded AI chat (probes mentioned domains first) |
+
+Environment:
+
+```bash
+COMPOSIO_API_KEY=...   # optional — enables email delivery of scheduled reports via Composio sessions
+GEMINI_API_KEY=...     # optional — enables AI chat; otherwise deterministic probe summaries
+SENTINEL_CRON=true     # optional — start the scheduler automatically with the server
 ```
 
 ---

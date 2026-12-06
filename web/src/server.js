@@ -3,8 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { probeDomain } from "./probe-engine.js";
-import { generateDomainAnalysis } from "./ai-engine.js";
+import { generateDomainAnalysis, chatWithGemini } from "./ai-engine.js";
 import { compareAgainstIndependentEngine } from "./compare.js";
+import { loadConfig, saveConfig, runSentinelScan, readScanHistory, composeReport, startScheduler } from "./sentinel.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
@@ -103,6 +104,115 @@ export async function handleRequest(req, res) {
             res.writeHead(500, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ ok: false, error: err?.message || String(err) }));
         }
+        return;
+    }
+
+    // AI chat: grounded Q&A — probes any domains mentioned in the message first
+    if (pathname === "/api/chat" && req.method === "POST") {
+        let body = "";
+        req.on("data", (c) => { body += c; });
+        req.on("end", async () => {
+            try {
+                const { message } = JSON.parse(body || "{}");
+                if (!message) throw new Error("message is required");
+                const domains = (message.match(/\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}\b/gi) || [])
+                    .filter((d, i, a) => a.indexOf(d) === i).slice(0, 3);
+                const probeContext = [];
+                for (const d of domains) {
+                    try {
+                        const p = await probeDomain(d, { ai: false });
+                        probeContext.push(JSON.stringify({
+                            domain: p.host, status: p.status, readinessScore: p.readinessScore ?? null,
+                            hybridSelected: Boolean(p.hybridSelected),
+                            leaves: (p.leafEndpoints || []).map(l => ({ host: l.host, reachable: l.reachable !== false, hybridSelected: Boolean(l.hybridSelected) })).slice(0, 12),
+                        }));
+                    } catch { /* ignore probe failures */ }
+                }
+                if (!process.env.GEMINI_API_KEY) {
+                    // No AI key configured — answer deterministically from probe data.
+                    let reply;
+                    if (!probeContext.length) {
+                        reply = "No domain data was probed (no domains detected in your message). Name a domain like github.com and I'll probe it live.";
+                    } else {
+                        reply = "GEMINI_API_KEY is not configured, so here is the raw probe data instead:\n\n" +
+                            probeContext.map(c => {
+                                const p = JSON.parse(c);
+                                return `${p.domain}: ${p.readinessScore ?? "—"}/100 · apex ${p.hybridSelected ? "PQC hybrid (ML-KEM)" : "classical"} · ` +
+                                    `${p.leaves.filter(l => l.reachable && l.hybridSelected).length}/${p.leaves.filter(l => l.reachable).length} reachable leaves PQC`;
+                            }).join("\n") +
+                            "\n\nSet GEMINI_API_KEY for full AI analysis.";
+                    }
+                    res.writeHead(200, { "Content-Type": "application/json" });
+                    res.end(JSON.stringify({ ok: true, data: { reply, probedDomains: domains, grounded: true } }));
+                    return;
+                }
+                const prompt = probeContext.length
+                    ? `The user asked: "${message}"\n\nFresh live TLS/PQC probe data (ground truth — answer ONLY from this, do not invent):\n${probeContext.join("\n")}\n\nAnswer concisely.`
+                    : `The user asked: "${message}"\n\nNo domain data was probed (no domains detected or probes failed). If the question is about a specific domain, say the probe data is unavailable; otherwise answer briefly about QuantWarden's capabilities.`;
+                const reply = await chatWithGemini(prompt);
+                res.writeHead(200, { "Content-Type": "application/json" });
+                res.end(JSON.stringify({ ok: true, data: { reply, probedDomains: domains, grounded: true } }));
+            } catch (err) {
+                res.writeHead(500, { "Content-Type": "application/json" });
+                res.end(JSON.stringify({ ok: false, error: err?.message || "chat failed" }));
+            }
+        });
+        return;
+    }
+
+    // Sentinel scheduler API
+    if (pathname === "/api/sentinel/config") {
+        if (req.method === "GET") {
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: true, data: { config: loadConfig(), composioKeySet: Boolean(process.env.COMPOSIO_API_KEY), schedulerRunning: Boolean(globalThis.__sentinelTimer) } }));
+            return;
+        }
+        if (req.method === "POST") {
+            let body = "";
+            req.on("data", (c) => { body += c; });
+            req.on("end", () => {
+                try {
+                    const patch = JSON.parse(body || "{}");
+                    const config = saveConfig(patch);
+                    res.writeHead(200, { "Content-Type": "application/json" });
+                    res.end(JSON.stringify({ ok: true, data: config }));
+                } catch (err) {
+                    res.writeHead(400, { "Content-Type": "application/json" });
+                    res.end(JSON.stringify({ ok: false, error: err?.message || "invalid JSON" }));
+                }
+            });
+            return;
+        }
+    }
+
+    if (pathname === "/api/sentinel/history") {
+        const limit = parseInt(reqUrl.searchParams.get("limit") || "20", 10);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, data: readScanHistory(limit) }));
+        return;
+    }
+
+    if (pathname === "/api/sentinel/run" && req.method === "POST") {
+        res.writeHead(202, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, message: "sentinel scan started" }));
+        (async () => {
+            try {
+                const record = await runSentinelScan();
+                const config = loadConfig();
+                if (config.composeReport) await composeReport(JSON.stringify(record.results, null, 2));
+            } catch (err) {
+                console.error("[sentinel] manual run failed:", err?.message);
+            }
+        })();
+        return;
+    }
+
+    if (pathname === "/api/sentinel/cron" && req.method === "POST") {
+        const timer = startScheduler();
+        globalThis.__sentinelTimer = timer;
+        const config = loadConfig();
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, running: Boolean(timer), intervalHours: config.intervalHours }));
         return;
     }
 
@@ -220,4 +330,13 @@ if (process.argv[1] && process.argv[1].endsWith("server.js")) {
     const portArgIdx = process.argv.indexOf("--port");
     const cliPort = portArgIdx !== -1 ? parseInt(process.argv[portArgIdx + 1], 10) : PORT;
     startServer(cliPort);
+    // Sentinel scheduler: set SENTINEL_CRON=true (and optionally
+    // SENTINEL_RUN_NOW=true) to start periodic scans automatically.
+    if (process.env.SENTINEL_CRON === "true") {
+        startScheduler();
+        console.log("  Sentinel scheduler started");
+        if (process.env.SENTINEL_RUN_NOW === "true") {
+            runSentinelScan().then(r => console.log(`  Initial sentinel scan done: ${r.results.length} domains`)).catch(() => {});
+        }
+    }
 }

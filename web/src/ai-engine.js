@@ -54,6 +54,17 @@ Return STRICT JSON ONLY (no markdown formatting, no code block fences, no extra 
     }
 }
 
+export async function chatWithGemini(prompt) {
+    const apiKey = process.env.GEMINI_API_KEY || DEFAULT_GEMINI_KEY;
+    if (!apiKey) throw new Error("GEMINI_API_KEY not configured on the server");
+    const ai = new GoogleGenAI({ apiKey });
+    const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: `You are QuantWarden Sentinel's security assistant. Be concise and factual.\n\n${prompt}`
+    });
+    return response.text || "No response from model.";
+}
+
 function getSovereignDomainIntelligence(probeResult) {
     const { host, hybridSelected, hndlExposed, readinessScore } = probeResult;
 
