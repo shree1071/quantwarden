@@ -9,16 +9,19 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg: #040506;
-            --surface: #07080a;
-            --surface-recessed: #111214;
-            --surface-badge: #1b1c1e;
-            --border: #27282b;
-            --border-subtle: #1c1d20;
-            --border-active: #3a3b3e;
+            --bg: #070405;
+            --surface: #0b0708;
+            --surface-recessed: #16100f;
+            --surface-badge: #1f1516;
+            --border: #33272a;
+            --border-subtle: #241a1c;
+            --border-active: #4a3639;
             --text-white: #ffffff;
-            --text-ash: #9c9c9d;
-            --text-smoke: #6a6b6c;
+            --text-ash: #a39c9d;
+            --text-smoke: #6f6567;
+            --accent: #ff6363;
+            --accent-bg: rgba(255, 99, 99, 0.12);
+            --accent-border: rgba(255, 99, 99, 0.35);
             --emerald: #10b981;
             --emerald-bg: rgba(16, 185, 129, 0.12);
             --emerald-border: rgba(16, 185, 129, 0.35);
@@ -28,9 +31,7 @@
             --red: #ef4444;
             --red-bg: rgba(239, 68, 68, 0.16);
             --red-border: rgba(239, 68, 68, 0.4);
-            --electric-blue: #0099ff;
-            --shadow-key: rgba(255, 255, 255, 0.05) 0px 1px 0px 0px inset, rgba(255, 255, 255, 0.08) 0px 0px 0px 1px, rgba(0, 0, 0, 0.4) 0px 8px 24px 0px;
-            --shadow-window: rgba(0, 0, 0, 0.8) 0px 24px 64px -12px, rgba(255, 255, 255, 0.08) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.4) 0px 4px 16px 0px;
+            --shadow-key: rgba(255, 255, 255, 0.04) 0px 1px 0px 0px inset, rgba(255, 99, 99, 0.05) 0px 0px 0px 1px, rgba(0, 0, 0, 0.5) 0px 8px 24px 0px;
             --radius-card: 16px;
             --radius-pill: 9999px;
             --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -54,7 +55,7 @@
         body.sb-min #sidebar { margin-left: calc(-1 * var(--sidebar-w)); }
         #sb-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 16px 12px; }
         #sb-head .brand { font-weight: 800; font-size: 13px; letter-spacing: .4px; }
-        #sb-head .brand span { color: var(--emerald); }
+        #sb-head .brand span { color: var(--accent); }
         .icon-btn {
             background: var(--surface-badge); border: 1px solid var(--border); color: var(--text-ash);
             border-radius: 8px; width: 28px; height: 28px; cursor: pointer;
@@ -74,7 +75,7 @@
             cursor: pointer; background: none; border: none; text-align: left; font-family: var(--font-sans);
         }
         .sb-nav button:hover, .sb-nav a:hover { background: var(--surface-recessed); color: var(--text-white); }
-        .sb-nav button.active { background: var(--emerald-bg); color: var(--emerald); border: 1px solid var(--emerald-border); padding: 8px 9px; }
+        .sb-nav button.active { background: var(--accent-bg); color: var(--accent); border: 1px solid var(--accent-border); padding: 8px 9px; }
         #sb-status-wrap { padding: 0 16px; }
         #sb-status { font-size: 12px; color: var(--text-smoke); font-family: var(--font-mono); line-height: 1.7; }
         #sb-foot { margin-top: auto; padding: 14px 16px; border-top: 1px solid var(--border-subtle);
@@ -95,7 +96,7 @@
             box-shadow: var(--shadow-key);
         }
         .panel h2 { font-size: 13px; font-weight: 700; letter-spacing: .3px; display: flex; align-items: center; gap: 8px; }
-        .panel h2 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); flex: none; }
+        .panel h2 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
         .panel .desc { font-size: 12px; color: var(--text-smoke); margin-top: 6px; line-height: 1.6; }
 
         .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 22px; }
@@ -103,7 +104,7 @@
             padding: 16px; box-shadow: var(--shadow-key); }
         .card .label { font-size: 10px; color: var(--text-smoke); text-transform: uppercase; letter-spacing: 1.1px; font-weight: 600; }
         .card .value { font-size: 22px; font-weight: 700; margin-top: 8px; font-family: var(--font-mono); }
-        .card .value.ok { color: var(--emerald); }
+        .card .value.ok { color: var(--accent); }
         .card .value.warn { color: var(--amber); }
         .card .value.bad { color: var(--red); }
         .card .hint { font-size: 11px; color: var(--text-smoke); margin-top: 6px; }
@@ -117,7 +118,7 @@
         input[type=text]:focus, textarea:focus, select:focus { border-color: var(--border-active); }
         input[type=text] { width: 300px; }
         .btn {
-            background: var(--emerald-bg); border: 1px solid var(--emerald-border); color: var(--emerald);
+            background: var(--accent-bg); border: 1px solid var(--accent-border); color: var(--accent);
             border-radius: var(--radius-pill); padding: 9px 18px; font-size: 12px; font-weight: 600;
             cursor: pointer; font-family: var(--font-sans); transition: filter .12s ease;
         }
@@ -131,7 +132,7 @@
         /* ================= Pills & tables ================= */
         .pill { display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill);
             font-size: 10px; font-weight: 700; letter-spacing: .3px; }
-        .pill.ok { background: var(--emerald-bg); color: var(--emerald); border: 1px solid var(--emerald-border); }
+        .pill.ok { background: var(--accent-bg); color: var(--accent); border: 1px solid var(--accent-border); }
         .pill.warn { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
         .pill.bad { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
         .pill.gray { background: var(--surface-badge); color: var(--text-smoke); border: 1px solid var(--border); }
@@ -393,7 +394,7 @@
                 $('conn-composio').innerHTML = d.composioKeySet
                     ? '<span style="color:var(--emerald);">● key configured</span> — reports send once the Gmail toolkit is connected in Composio'
                     : '<span style="color:var(--amber);">○ no COMPOSIO_API_KEY</span> — reports stay local';
-                $('conn-composio-dot').style.background = d.composioKeySet ? 'var(--emerald)' : 'var(--amber)';
+                $('conn-composio-dot').style.background = d.composioKeySet ? 'var(--accent)' : 'var(--amber)';
             } catch (err) { $('conn-composio').textContent = 'error: ' + err.message; }
             try {
                 await api('/api/health');

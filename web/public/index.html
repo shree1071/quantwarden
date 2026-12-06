@@ -367,6 +367,61 @@
             background: rgba(17, 18, 20, 1);
         }
 
+        /* JUDGE PANEL: how to read the verdict */
+        .judge-panel {
+            margin-top: 14px;
+            border: 1px solid var(--border, #27282b);
+            border-radius: 12px;
+            background: rgba(17, 18, 20, 0.6);
+            padding: 14px 16px;
+        }
+        .judge-panel .jp-head {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: var(--coral);
+            margin-bottom: 10px;
+        }
+        .judge-panel .jp-row {
+            display: flex;
+            gap: 10px;
+            align-items: baseline;
+            font-size: 11.5px;
+            line-height: 1.6;
+            color: var(--text-ash, #9c9c9d);
+            padding: 4px 0;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
+        }
+        .judge-panel .jp-row:last-child { border-bottom: none; }
+        .judge-panel .jp-verdict {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            min-width: 128px;
+            flex: none;
+        }
+        .judge-panel .jp-correct { color: var(--emerald, #10b981); }
+        .judge-panel .jp-wrong { color: var(--red, #ef4444); }
+        .judge-panel .jp-unknown { color: var(--amber, #f59e0b); }
+        .judge-panel .jp-code {
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            color: var(--text-smoke, #6a6b6c);
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 6px;
+            padding: 2px 6px;
+            white-space: nowrap;
+        }
+        .judge-panel .jp-note {
+            margin-top: 10px;
+            font-size: 11px;
+            color: var(--text-smoke, #6a6b6c);
+            line-height: 1.5;
+        }
+
         /* -------------------------------------------------------------
            MOCKUP CONTAINER / MACOS DESKTOP APP WINDOW (AppWindowMockup.tsx)
            ------------------------------------------------------------- */
@@ -2412,6 +2467,7 @@
                                 </button>
                             </div>
                             <div id="compareResult" style="display:none; margin-top:10px; font-family: var(--font-mono); font-size: 11px; line-height: 1.7;"></div>
+                            <div id="judgePanel" class="judge-panel" style="display:none;"></div>
                         </div>
 
                         <div class="score-stats-grid">
@@ -3895,11 +3951,35 @@ server {
                 }
                 html += `<div style="color:var(--text-smoke); margin-top:4px;">${d.note}</div>`;
                 box.innerHTML = html;
+                renderJudgePanel(d);
             } catch (err) {
                 box.innerHTML = `<span style="color: var(--red);">Comparison failed: ${err.message}. The probe score above stands, but it was not independently verified.</span>`;
             } finally {
                 btn.disabled = false;
             }
+        }
+
+        // Judge panel: explain in plain terms how to read each verdict, and
+        // how the user can verify it themselves with an independent tool.
+        function renderJudgePanel(d) {
+            const panel = document.getElementById('judgePanel');
+            if (!panel) return;
+            const judge = (quantwarden, independent) => {
+                if (quantwarden === 'pqc-hybrid' && independent === 'pqc-hybrid') return ['jp-correct', 'CORRECT', 'two independent probes both saw the server accept the post-quantum key group'];
+                if (quantwarden === 'classical' && independent === 'classical') return ['jp-wrong', 'WRONG (confirmed)', 'two probes agree the server only offers classical key exchange: HNDL exposure is real'];
+                if (independent === 'unreachable' || independent === 'inconclusive') return ['jp-unknown', 'NOT VERIFIED', 'the second probe could not confirm: treat the score as provisional'];
+                if (independent === 'pqc-hybrid' && quantwarden === 'classical') return ['jp-unknown', 'CONFLICT', 'engines disagree: re-probe before trusting either verdict'];
+                return ['jp-unknown', 'NOT VERIFIED', 'one lane was inconclusive'];
+            };
+            const lines = d.rows.map(row => {
+                const [cls, label, why] = judge(row.quantwarden, row.independent);
+                return `<div class="jp-row"><span class="jp-verdict ${cls}">${label}</span><span><strong style="color:#fff;">${row.host}</strong> <span class="jp-code">${row.quantwarden}</span> vs <span class="jp-code">${row.independent}</span><br>${why}</span></div>`;
+            });
+            panel.innerHTML =
+                `<div class="jp-head">HOW TO JUDGE THIS VERDICT</div>` +
+                lines.join('') +
+                `<div class="jp-note">Independently confirm any row yourself: <span class="jp-code">openssl s_client -connect ${d.rows[0] ? d.rows[0].host : 'host'}:443 -groups X25519MLKEM768 -tls1_3</span> — if the server picks that group, PQC is real; if it errors or falls back to X25519, it is not. Cross-check the TLS layer at ssllabs.com.</div>`;
+            panel.style.display = 'block';
         }
 
         function switchTopologyView(view) {
